@@ -91,7 +91,7 @@ export function Sidebar({ user }: SidebarProps) {
       {/* Sidebar overlay for mobile */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-black/50 md:hidden z-40"
+          className="fixed inset-0 bg-black/50 md:hidden z-40 backdrop-blur-sm"
           onClick={() => setIsOpen(false)}
         />
       )}

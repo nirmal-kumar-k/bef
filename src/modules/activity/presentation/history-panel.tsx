@@ -73,7 +73,7 @@ function Panel({ title, subtitle, scope, footer }: Omit<Props, 'compact' | 'clas
 
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Backdrop className="fixed inset-0 z-[90] bg-[#172554]/15 duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 motion-reduce:animate-none" />
+      <DialogPrimitive.Backdrop className="fixed inset-0 z-[90] bg-[#172554]/10 supports-backdrop-filter:backdrop-blur-[1px] duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 motion-reduce:animate-none" />
       <DialogPrimitive.Popup
         className={cn(
           'fixed inset-y-0 right-0 z-[91] flex w-full sm:w-[440px] flex-col bg-white border-l border-[#E0E7FF] shadow-[-24px_0_48px_-24px_rgba(23,37,84,0.25)] outline-none',
