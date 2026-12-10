@@ -72,7 +72,7 @@ export function EquipmentModal({ isOpen, onClose, initialData }: EquipmentModalP
 
   useEffect(() => {
     if (!isOpen) return
-    fetch('/api/patterns')
+    fetch('/api/patterns?lite=1')
       .then(r => r.json())
       .then((patterns: any[]) => {
         const options: CoreBoxOption[] = []

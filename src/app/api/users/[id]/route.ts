@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
-import { eq, count, sql } from 'drizzle-orm'
+import { and, eq, count, ne, sql } from 'drizzle-orm'
 import { db } from '@/infrastructure/database/client'
 import { users } from '@/infrastructure/database/schema'
 import { forgetSessionCache, getSessionUser, issueSession } from '@/shared/lib/auth'
@@ -37,25 +37,49 @@ async function putHandler(
       safeData.passwordHash = await bcrypt.hash(body.password, 10)
     }
 
-    // A new password, a role change or deactivation ends every existing
-    // session of this user: their old login tokens carry the old version.
-    const [current] = await db.select({ role: users.role, isActive: users.isActive }).from(users).where(eq(users.id, id))
-    const revoke = !!body.password
-      || (safeData.role !== undefined && current && safeData.role !== current.role)
-      || (safeData.isActive !== undefined && current && safeData.isActive !== current.isActive)
-    if (revoke) safeData.sessionVersion = sql`${users.sessionVersion} + 1`
+    const result = await db.transaction(async (tx) => {
+      // Lock every active admin first, so two admins switching each other off
+      // at the same moment cannot both pass the check below.
+      const activeAdmins = await tx.select({ id: users.id }).from(users)
+        .where(and(eq(users.role, 'admin'), eq(users.isActive, true))).for('update')
+      const [current] = await tx.select({ role: users.role, isActive: users.isActive }).from(users).where(eq(users.id, id))
+      if (!current) return { error: 'User not found', status: 404 }
 
-    const [row] = await db.update(users).set(safeData).where(eq(users.id, id)).returning({
-      sessionVersion: users.sessionVersion,
-      id: users.id,
-      name: users.name,
-      username: users.username,
-      phone: users.phone,
-      role: users.role,
-      isActive: users.isActive,
-      createdAt: users.createdAt,
+      // Never leave the system without a way in (2026-12-10: the only admin
+      // switched itself off, its session ended mid-click, and nobody could log
+      // in). Nobody may deactivate or demote their own account, and the last
+      // active admin cannot be deactivated or demoted at all.
+      const losesAdmin = current.role === 'admin' && current.isActive
+        && (safeData.isActive === false || (safeData.role !== undefined && safeData.role !== 'admin'))
+      if (losesAdmin && id === session.id) {
+        return { error: "You can't deactivate your own account or remove your own admin rights - ask another admin to do it.", status: 409 }
+      }
+      if (losesAdmin && activeAdmins.filter(a => a.id !== id).length === 0) {
+        return { error: 'This is the last active admin. Keep at least one active admin - make someone else an admin first.', status: 409 }
+      }
+
+      // A new password, a role change or deactivation ends every existing
+      // session of this user: their old login tokens carry the old version.
+      const revoke = !!body.password
+        || (safeData.role !== undefined && safeData.role !== current.role)
+        || (safeData.isActive !== undefined && safeData.isActive !== current.isActive)
+      if (revoke) safeData.sessionVersion = sql`${users.sessionVersion} + 1`
+
+      const [row] = await tx.update(users).set(safeData).where(eq(users.id, id)).returning({
+        sessionVersion: users.sessionVersion,
+        id: users.id,
+        name: users.name,
+        username: users.username,
+        phone: users.phone,
+        role: users.role,
+        isActive: users.isActive,
+        createdAt: users.createdAt,
+      })
+      return { row, revoke }
     })
 
+    if ('error' in result) return NextResponse.json({ error: result.error }, { status: result.status })
+    const { row, revoke } = result
     if (!row) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
@@ -89,11 +113,14 @@ async function deleteHandler(
       return NextResponse.json({ error: 'You cannot delete your own account' }, { status: 400 })
     }
 
-    const [target] = await db.select({ role: users.role }).from(users).where(eq(users.id, id))
-    if (target?.role === 'admin') {
-      const [{ value: adminCount }] = await db.select({ value: count() }).from(users).where(eq(users.role, 'admin'))
-      if (adminCount <= 1) {
-        return NextResponse.json({ error: 'Cannot delete the last remaining admin' }, { status: 400 })
+    // Same rule as deactivating: at least one ACTIVE admin must remain
+    // (counting inactive admins would let the last usable one be deleted).
+    const [target] = await db.select({ role: users.role, isActive: users.isActive }).from(users).where(eq(users.id, id))
+    if (target?.role === 'admin' && target.isActive) {
+      const [{ value: otherActiveAdmins }] = await db.select({ value: count() }).from(users)
+        .where(and(eq(users.role, 'admin'), eq(users.isActive, true), ne(users.id, id)))
+      if (otherActiveAdmins === 0) {
+        return NextResponse.json({ error: 'This is the last active admin and cannot be deleted - make someone else an admin first.' }, { status: 409 })
       }
     }
 

@@ -90,17 +90,34 @@ export function UsersMasterPage() {
     })
   }
 
-  const toggleActive = async (user: AppUser) => {
+  const setActive = async (user: AppUser, isActive: boolean) => {
     try {
       const res = await fetch(`/api/users/${user.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive: !user.isActive })
+        body: JSON.stringify({ isActive })
       })
-      if (res.ok) fetchUsers()
+      if (res.ok) { fetchUsers(); return }
+      // e.g. the server refusing to switch off your own or the last admin
+      // account - this used to fail silently, the switch just did nothing.
+      const data = await res.json().catch(() => ({}))
+      setConfirmDialog({ title: 'Could not change this user', description: data.error || `Failed (HTTP ${res.status}).`, onConfirm: () => {} })
     } catch (error) {
       console.error('Failed to toggle user:', error)
     }
+  }
+
+  // Switching someone OFF ends their sessions at once, so it asks first;
+  // switching back on needs no confirmation.
+  const toggleActive = (user: AppUser) => {
+    if (!user.isActive) { setActive(user, true); return }
+    setConfirmDialog({
+      title: 'Deactivate this user?',
+      description: `${user.name} will be logged out everywhere and won't be able to log in until reactivated.`,
+      confirmLabel: 'Deactivate',
+      cancelLabel: 'Cancel',
+      onConfirm: () => setActive(user, false),
+    })
   }
 
   if (errorMessage) {

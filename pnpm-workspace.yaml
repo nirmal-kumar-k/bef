@@ -9,3 +9,5 @@ overrides:
   browserslist: ^4.28.7
   source-map-js: ^1.2.2
   baseline-browser-mapping: ^2.11.0
+  # Windows command-injection fix; only reached via the unused 3D library (2026-12-10)
+  cross-spawn: ^7.1.1

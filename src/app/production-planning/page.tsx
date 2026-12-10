@@ -61,7 +61,7 @@ export default function ProductionPlanningPage() {
       const [orderRes, prodRes, patRes, planRes] = await Promise.all([
         fetch('/api/orders'),
         fetch('/api/products'),
-        fetch('/api/patterns'),
+        fetch('/api/patterns?lite=1'),
         fetch('/api/production-plans')
       ])
       

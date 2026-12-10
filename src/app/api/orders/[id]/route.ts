@@ -4,6 +4,7 @@ import { db } from '@/infrastructure/database/client'
 import { orders, orderItems, productionPlans, CART_IN_ORDER } from '@/infrastructure/database/schema'
 import { conflictDetails, conflictMessage, currentActor, parseExpectedVersion, recordAudit } from '@/infrastructure/audit'
 import { orderSnapshot } from '../_order-snapshot'
+import { roundLineMoney, roundOrderMoney, toClientOrder } from '../_money'
 
 export async function GET(
   _request: NextRequest,
@@ -16,7 +17,7 @@ export async function GET(
       with: { cart: CART_IN_ORDER },
     })
     if (!order) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    return NextResponse.json(order)
+    return NextResponse.json(toClientOrder(order))
   } catch (error) {
     console.error('GET /api/orders/[id] error:', error)
     return NextResponse.json({ error: 'Failed to fetch order' }, { status: 500 })
@@ -36,7 +37,7 @@ export async function PUT(
     const expected = parseExpectedVersion(version)
     if (!expected.ok) return NextResponse.json({ error: expected.error }, { status: 400 })
     const orderData: Record<string, any> = {}
-    for (const [key, value] of Object.entries(rest)) {
+    for (const [key, value] of Object.entries(roundOrderMoney(rest))) {
       if (value !== undefined) orderData[key] = value
     }
     const actor = await currentActor()
@@ -75,7 +76,7 @@ export async function PUT(
         await tx.delete(orderItems).where(eq(orderItems.orderId, id))
         const insertedItems = cart?.length
           ? await tx.insert(orderItems).values(
-              cart.map((item: any, index: number) => ({
+              cart.map(roundLineMoney).map((item: any, index: number) => ({
                 orderId: id,
                 // Cart position = the line's place in the submitted list; the
                 // guard above guarantees planned lines keep theirs.
@@ -106,7 +107,7 @@ export async function PUT(
     if ('conflict' in result && result.conflict) {
       return NextResponse.json({ error: conflictMessage(result.conflict), conflict: result.conflict }, { status: 409 })
     }
-    return NextResponse.json(result)
+    return NextResponse.json(toClientOrder(result))
   } catch (error) {
     console.error('PUT /api/orders/[id] error:', error)
     return NextResponse.json({ error: 'Failed to update order' }, { status: 500 })

@@ -121,7 +121,8 @@ const styles = StyleSheet.create({
   },
 })
 
-const money = (n: number) => `Rs. ${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+// Number(): order money can arrive as a numeric-column string.
+const money = (n: number | string) => `Rs. ${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 export function SalesOrderPdf({ order }: { order: Order }) {
   const totalQty = (order.cart || []).reduce((acc, item) => acc + (item.quantity || 0), 0)
