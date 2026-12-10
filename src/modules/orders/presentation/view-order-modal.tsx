@@ -9,6 +9,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Download, FilePdf, Printer, PencilSimple, Trash } from '@phosphor-icons/react'
 import { statusColors, type Order } from '@/modules/orders/domain/order.types'
+import { formatMoney } from '@/shared/lib/utils'
 import { useRole } from '@/shared/context/role-context'
 import {
   Select,
@@ -19,8 +20,12 @@ import {
 } from '@/shared/ui/select'
 import { Input } from '@/shared/ui/input'
 import { useState, useEffect } from 'react'
-import { pdf } from '@react-pdf/renderer'
-import { SalesOrderPdf } from './sales-order-pdf'
+// The PDF generator (@react-pdf, ~1.5 MB / 484 KB gzipped) is loaded only when
+// Print or Export is clicked, instead of with every visit to the Orders page.
+async function renderOrderPdf(order: Order) {
+  const [{ pdf }, { SalesOrderPdf }] = await Promise.all([import('@react-pdf/renderer'), import('./sales-order-pdf')])
+  return pdf(<SalesOrderPdf order={order} />).toBlob()
+}
 import { HistoryButton } from '@/modules/activity/presentation/history-panel'
 
 export function ViewOrderModal({
@@ -126,7 +131,7 @@ export function ViewOrderModal({
     if (!order) return
     setGeneratingPdf('download')
     try {
-      const blob = await pdf(<SalesOrderPdf order={order} />).toBlob()
+      const blob = await renderOrderPdf(order)
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -146,7 +151,7 @@ export function ViewOrderModal({
     if (!order) return
     setGeneratingPdf('print')
     try {
-      const blob = await pdf(<SalesOrderPdf order={order} />).toBlob()
+      const blob = await renderOrderPdf(order)
       const url = URL.createObjectURL(blob)
       window.open(url, '_blank')
     } finally {
@@ -383,17 +388,17 @@ export function ViewOrderModal({
             <div className="space-y-4">
               <h3 className="text-[#64748B] text-xs font-semibold uppercase tracking-wider border-b border-[#E0E7FF] pb-2">Order Summary</h3>
               <div className="bg-[#FFFFFF]/50 border border-[#E0E7FF] rounded-xl p-5 flex flex-col items-end gap-2">
-                <div className="flex justify-between w-[250px]">
+                <div className="flex justify-between w-[300px]">
                   <p className="text-[#64748B] text-sm">Subtotal</p>
-                  <p className="font-mono text-[#172554]">₹{order.subtotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</p>
+                  <p className="font-mono text-[#172554]">₹{formatMoney(order.subtotal)}</p>
                 </div>
-                <div className="flex justify-between w-[250px]">
+                <div className="flex justify-between w-[300px]">
                   <p className="text-[#64748B] text-sm">GST ({order.gstPercent}%)</p>
-                  <p className="font-mono text-[#172554]">₹{order.gstAmount.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</p>
+                  <p className="font-mono text-[#172554]">₹{formatMoney(order.gstAmount)}</p>
                 </div>
-                <div className={cn("flex justify-between w-[250px]", "border-t border-[#E0E7FF] pt-2 mt-1")}>
+                <div className={cn("flex justify-between w-[300px]", "border-t border-[#E0E7FF] pt-2 mt-1")}>
                   <p className="text-[#172554] font-semibold uppercase tracking-widest text-sm">Total</p>
-                  <p className="text-xl font-bold font-mono text-[#4F46E5]">₹{order.grandTotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</p>
+                  <p className="text-xl font-bold font-mono text-[#4F46E5]">₹{formatMoney(order.grandTotal)}</p>
                 </div>
               </div>
             </div>

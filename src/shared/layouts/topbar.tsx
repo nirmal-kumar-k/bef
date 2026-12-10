@@ -11,7 +11,7 @@ export function TopBar() {
   if (title === 'Patterns') title = 'Patterns' // or override any specific ones
 
   return (
-    <header className="fixed md:left-64 left-0 right-0 top-0 h-[58px] bg-[rgba(244,246,251,0.7)] backdrop-blur-[12px] border-b border-black/[0.04] z-30 flex items-center px-4 md:px-[26px] gap-4">
+    <header className="fixed md:left-64 left-0 right-0 top-0 h-[58px] bg-[rgba(244,246,251,0.96)] border-b border-black/[0.04] z-30 flex items-center px-4 md:px-[26px] gap-4">
       
       {/* Mobile spacing adjustment since hamburger is absolute in sidebar */}
       <div className="md:hidden w-8"></div>

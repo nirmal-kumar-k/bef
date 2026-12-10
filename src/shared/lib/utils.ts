@@ -189,3 +189,10 @@ export function resolveAvgProductionRate(patternRate: number | undefined, machin
   if (rates.length === 0) return fallback
   return Math.min(...rates)
 }
+
+// Money for display: always exactly 2 decimals, whether the value arrives as a
+// number or as the string Postgres returns for numeric columns.
+export function formatMoney(v: unknown): string {
+  const n = Number(v)
+  return (Number.isFinite(n) ? n : 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}

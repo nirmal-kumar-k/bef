@@ -6,12 +6,23 @@ import { dbErrorResponse } from '@/infrastructure/database/db-error'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET() {
+// ?lite=1 leaves out the photos. They are stored inline (base64) and were
+// ~450 KB per pattern - 1.8 MB for 4 patterns - re-downloaded by Planning on
+// every open and every live update although it never shows them. Screens that
+// show or edit photos (the Patterns page) keep requesting the full list.
+export async function GET(request: NextRequest) {
   try {
-    const rows = await db.query.patterns.findMany({
-      with: { sharedCoreBoxes: true, mappedProducts: true },
-      orderBy: (patterns, { desc }) => [desc(patterns.createdAt)],
-    })
+    const lite = request.nextUrl.searchParams.get('lite') === '1'
+    const rows = lite
+      ? await db.query.patterns.findMany({
+          columns: { topImages: false, bottomImages: false, patternImages: false },
+          with: { sharedCoreBoxes: { columns: { images: false } }, mappedProducts: true },
+          orderBy: (patterns, { desc }) => [desc(patterns.createdAt)],
+        })
+      : await db.query.patterns.findMany({
+          with: { sharedCoreBoxes: true, mappedProducts: true },
+          orderBy: (patterns, { desc }) => [desc(patterns.createdAt)],
+        })
     return NextResponse.json(rows)
   } catch (error) {
     console.error('GET /api/patterns error:', error)
