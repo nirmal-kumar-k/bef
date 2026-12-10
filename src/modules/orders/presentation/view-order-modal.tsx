@@ -166,11 +166,11 @@ export function ViewOrderModal({
 
   return (
     <Dialog open={!!order} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-full sm:max-w-3xl bg-[#F4F6FB] border-[#E0E7FF] text-foreground max-h-[90vh] overflow-y-auto">
-        <DialogHeader className="flex flex-row items-start justify-between">
-          <div>
-            <div className="flex items-center gap-3">
-              <DialogTitle className="text-2xl font-bold font-heading text-[#172554]">
+      <DialogContent className="w-[95vw] sm:max-w-5xl bg-[#F4F6FB] border-[#E0E7FF] text-foreground max-h-[90vh] overflow-y-auto">
+        <DialogHeader className="flex flex-row flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <DialogTitle className="text-2xl font-bold font-heading text-[#172554] leading-tight">
                 Sales Order {order.customerOrderNo}
               </DialogTitle>
               <Select 
@@ -191,7 +191,7 @@ export function ViewOrderModal({
             </div>
             <p className="text-sm text-[#64748B] font-mono mt-1">Internal: {order.internalOrderNo}</p>
           </div>
-          <div className="flex gap-2 mr-8">
+          <div className="flex flex-wrap gap-2 mr-8">
             <Button
               variant="outline"
               size="sm"
@@ -215,7 +215,7 @@ export function ViewOrderModal({
                 title={`Order ${order.customerOrderNo}`}
                 subtitle="This order, its plans and the stock its inspections moved"
                 scope={{ orderId: order.id }}
-                className="h-8 px-3 text-sm border border-[#E0E7FF] bg-[#FFFFFF] hover:text-[#172554]"
+                className="h-7 px-2.5 text-[0.8rem] font-normal border border-[#E0E7FF] bg-[#FFFFFF] hover:text-[#172554]"
               />
             )}
             {role === 'Admin' && onEdit && (
