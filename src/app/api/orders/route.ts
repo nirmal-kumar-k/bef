@@ -4,6 +4,7 @@ import { db } from '@/infrastructure/database/client'
 import { orders, orderItems, CART_IN_ORDER } from '@/infrastructure/database/schema'
 import { currentActor, recordAudit } from '@/infrastructure/audit'
 import { orderSnapshot } from './_order-snapshot'
+import { roundLineMoney, roundOrderMoney, toClientOrder } from './_money'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +14,7 @@ export async function GET() {
       with: { cart: CART_IN_ORDER },
       orderBy: (orders, { desc }) => [desc(orders.createdAt)],
     })
-    return NextResponse.json(rows)
+    return NextResponse.json(rows.map(toClientOrder))
   } catch (error) {
     console.error('GET /api/orders error:', error)
     return NextResponse.json({ error: 'Failed to fetch orders' }, { status: 500 })
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
     // updatedBy*/version are server-managed and never taken from the body.
     const { cart, id, version: _v, updatedById: _ubi, updatedByName: _ubn, createdAt: _ca, updatedAt: _ua, ...fields } = body
     const actor = await currentActor()
-    const orderData = { ...fields, updatedById: actor.id, updatedByName: actor.name }
+    const orderData = { ...roundOrderMoney(fields), updatedById: actor.id, updatedByName: actor.name }
 
     const result = await db.transaction(async (tx) => {
       const [existing] = id ? await tx.select().from(orders).where(eq(orders.id, id)) : []
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
 
       const insertedItems = cart?.length
         ? await tx.insert(orderItems).values(
-            cart.map((item: any, index: number) => ({
+            cart.map(roundLineMoney).map((item: any, index: number) => ({
               orderId: order.id,
               // Cart position = the line's place in the submitted list.
               position: index,
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
       return { ...order, cart: insertedItems }
     })
 
-    return NextResponse.json(result, { status: 201 })
+    return NextResponse.json(toClientOrder(result), { status: 201 })
   } catch (error) {
     console.error('POST /api/orders error:', error)
     return NextResponse.json({ error: 'Failed to create order' }, { status: 500 })

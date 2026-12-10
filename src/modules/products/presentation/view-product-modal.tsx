@@ -104,7 +104,7 @@ export function ViewProductModal({
       }
 
       // Fetch linked pattern from DB
-      fetch('/api/patterns')
+      fetch('/api/patterns?lite=1')
         .then(res => res.json())
         .then(patterns => {
           const matched = patterns.find((p: any) => 
