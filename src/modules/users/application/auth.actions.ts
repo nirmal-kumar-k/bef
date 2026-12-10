@@ -36,7 +36,7 @@ export async function loginUser(formData: FormData) {
   try {
     const [user] = await db.select().from(users).where(eq(users.username, username))
 
-    if (!user || !user.isActive) {
+    if (!user) {
       recordFailure(username, ip)
       return { error: 'Invalid credentials' }
     }
@@ -45,6 +45,14 @@ export async function loginUser(formData: FormData) {
     if (!isPasswordValid) {
       recordFailure(username, ip)
       return { error: 'Invalid credentials' }
+    }
+
+    // Right password, disabled account: say so, instead of "Invalid
+    // credentials" (2026-12-10: staff kept retrying a disabled admin account
+    // and locked themselves out). Only revealed to someone who already has
+    // the password, and not counted as a failed attempt.
+    if (!user.isActive) {
+      return { error: 'This account is disabled - ask an admin to re-enable it.' }
     }
 
     recordSuccess(username, ip)
