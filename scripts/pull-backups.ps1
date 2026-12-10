@@ -25,10 +25,18 @@ function Log($msg) { "[{0:yyyy-MM-dd HH:mm:ss}] $msg" -f (Get-Date) | Tee-Object
 
 $sshOpts = @('-i', $KeyFile, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20')
 
-# "<bytes> <path>" for every dump on the server
-$remoteFiles = & ssh @sshOpts $Server "stat -c '%s %n' $Remote/*.dump 2>/dev/null"
-if ($LASTEXITCODE -ne 0 -and -not $remoteFiles) {
-  Log "ERROR: could not list $Remote on $Server (exit $LASTEXITCODE)"
+# "<bytes> <path>" for every dump on the server. A failed connection (e.g. a
+# network blip - seen 2026-12-09, which cost two days of copies) is retried:
+# up to 4 attempts, 5 minutes apart.
+$remoteFiles = $null
+for ($attempt = 1; $attempt -le 4; $attempt++) {
+  $remoteFiles = & ssh @sshOpts $Server "stat -c '%s %n' $Remote/*.dump 2>/dev/null"
+  if ($LASTEXITCODE -eq 0 -and $remoteFiles) { break }
+  Log "could not reach $Server (attempt $attempt of 4, exit $LASTEXITCODE)"
+  if ($attempt -lt 4) { Start-Sleep -Seconds 300 }
+}
+if (-not $remoteFiles) {
+  Log "ERROR: could not list $Remote on $Server after 4 attempts"
   exit 1
 }
 
